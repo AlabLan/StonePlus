@@ -1,0 +1,486 @@
+@use './tokens';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  color: var(--sp-text-primary);
+  font-family: var(--sp-font-family);
+  font-size: var(--sp-font-size-md);
+  background: var(--sp-surface-canvas);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: 'cv11', 'ss01', 'ss03';
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+/* ============ 通用排版 ============ */
+h1, h2, h3, h4, h5, h6 {
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--sp-text-primary);
+}
+
+/* ============ 页面容器 ============ */
+.page-body {
+  margin: 0 var(--sp-space-4) var(--sp-space-4);
+  padding: var(--sp-space-5) var(--sp-space-6);
+  background: var(--sp-surface-raised);
+  border: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius-lg);
+}
+
+/* ============ 筛选条 ============ */
+.filter-bar {
+  margin-bottom: var(--sp-space-4);
+  padding: var(--sp-space-3) var(--sp-space-4);
+  background: var(--sp-surface-subtle);
+  border: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius-md);
+}
+
+.filter-bar .el-form-item {
+  margin-bottom: 0;
+  margin-right: var(--sp-space-4);
+}
+
+.filter-bar .el-form-item__label {
+  color: var(--sp-text-muted);
+  font-size: var(--sp-font-size-sm);
+  font-weight: 500;
+}
+
+/* ============ 筛选条 B 方案变体 (2026-09-21) ============
+   主行只留高频条件 + 「更多筛选」popover 收纳低频条件 + 按钮组钉右端。
+   各列表页 opt-in: class="filter-bar filter-bar--advanced"。
+   注意: popover 内容 teleport 到 body, .filter-adv-* 必须是顶层类,
+   不能嵌套在 .filter-bar--advanced 选择器下 (否则够不到)。
+   首个使用: HostListView; 已扩散: ProcessList / SystemdList / AccountList。 */
+.filter-bar--advanced {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--sp-space-4);
+  row-gap: 10px;
+}
+
+/* 覆盖 .filter-bar .el-form-item 的流式 margin-right, 间距统一走 column-gap */
+.filter-bar--advanced .el-form-item {
+  margin-right: 0;
+  margin-bottom: 0;
+}
+
+/* 动作区 (更多筛选/查询/重置) 恒在右侧 —— 位置固定是规整感的主要来源 */
+.filter-actions {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+/* 「更多筛选」popover 面板 (teleport 到 body, 顶层类) */
+.filter-adv-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.filter-adv-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 标签列定宽 → 各行下拉起点严格对齐 */
+.filter-adv-label {
+  flex: none;
+  width: 60px;
+  color: var(--sp-text-muted);
+  font-size: var(--sp-font-size-sm);
+}
+
+.filter-adv-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 8px;
+  border-top: 1px solid var(--sp-border);
+}
+
+/* ---- 条件控件宽度: 语义类替代内联 width, 供媒体查询分档收缩 ----
+   目标: 按钮组 (更多筛选/查询/重置) 在常见窗口宽度下不换行。
+   三档: ≥1441 全宽 / 1201-1440 收缩 / ≤1200 再收缩 + 查询·重置纯图标。 */
+.filter-bar--advanced .fb-keyword {
+  width: 240px;
+}
+
+.filter-bar--advanced .fb-status {
+  width: 160px;
+}
+
+.filter-bar--advanced .fb-label {
+  width: 200px;
+}
+
+.filter-bar--advanced .fb-port {
+  width: 150px;
+}
+
+.filter-bar--advanced .fb-port-num {
+  width: 110px;
+}
+
+@media (max-width: 1440px) {
+  .filter-bar--advanced .fb-keyword {
+    width: 190px;
+  }
+
+  .filter-bar--advanced .fb-status {
+    width: 130px;
+  }
+
+  .filter-bar--advanced .fb-label {
+    width: 170px;
+  }
+
+  .filter-bar--advanced .fb-port {
+    width: 130px;
+  }
+
+  .filter-bar--advanced .fb-port-num {
+    width: 95px;
+  }
+}
+
+@media (max-width: 1200px) {
+  .filter-bar--advanced {
+    column-gap: var(--sp-space-3);
+  }
+
+  .filter-bar--advanced .fb-keyword {
+    width: 160px;
+  }
+
+  .filter-bar--advanced .fb-status {
+    width: 110px;
+  }
+
+  .filter-bar--advanced .fb-label {
+    width: 150px;
+  }
+
+  .filter-bar--advanced .fb-port {
+    width: 115px;
+  }
+
+  .filter-bar--advanced .fb-port-num {
+    width: 85px;
+  }
+
+  /* 极窄屏: 查询/重置收成纯图标 (按钮 title 提示兜底), 为按钮组省出换行空间;
+     「更多筛选」保留文字 —— 它是高级条件的唯一入口, 不能只剩图标 */
+  .filter-actions .fb-btn-text {
+    display: none;
+  }
+
+  .filter-actions .el-button {
+    padding: 8px 10px;
+  }
+}
+
+/* ============ 分页 ============ */
+.pagination {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--sp-space-3);
+  margin-top: var(--sp-space-4);
+}
+
+.pagination__total {
+  color: var(--sp-text-muted);
+  font-size: var(--sp-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============ 辅助类 ============ */
+.muted {
+  color: var(--sp-text-muted);
+  font-size: var(--sp-font-size-xs);
+}
+
+.text-mono {
+  font-family: var(--sp-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.divider {
+  height: 1px;
+  margin: var(--sp-space-4) 0;
+  background: var(--sp-divider);
+}
+
+/* ============ Element Plus 元素克制化 ============ */
+.el-card {
+  border-color: var(--sp-border);
+  border-radius: var(--sp-radius-lg);
+  box-shadow: none;
+}
+
+.el-card.is-always-shadow,
+.el-card.is-hover-shadow {
+  box-shadow: none;
+}
+
+.el-card__header {
+  padding: var(--sp-space-4) var(--sp-space-5);
+  border-bottom: 1px solid var(--sp-divider);
+}
+
+/* 表格 — 去 zebra, hover 极淡, header 干净 */
+.el-table {
+  --el-table-border-color: var(--sp-divider);
+  --el-table-header-bg-color: var(--sp-surface-raised);
+  --el-table-header-text-color: var(--sp-text-muted);
+  --el-table-row-hover-bg-color: var(--sp-surface-subtle);
+  --el-table-border: 1px solid var(--sp-border);
+  --el-table-row-stripe-bg-color: transparent;
+  --el-table-header-border-color: var(--sp-divider);
+  font-variant-numeric: tabular-nums;
+}
+
+.el-table th.el-table__cell {
+  font-weight: 500;
+  font-size: var(--sp-font-size-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--sp-surface-raised);
+  border-bottom: 1px solid var(--sp-border);
+}
+
+.el-table td.el-table__cell {
+  border-bottom: 1px solid var(--sp-divider);
+}
+
+.el-table__row:last-child td.el-table__cell {
+  border-bottom: none;
+}
+
+/* 按钮 — 主色改墨黑, 圆角 8px */
+.el-button {
+  border-radius: var(--sp-radius-md);
+  font-weight: 500;
+}
+
+.el-button--primary {
+  --el-button-bg-color: var(--sp-brand-primary);
+  --el-button-border-color: var(--sp-brand-primary);
+  --el-button-hover-bg-color: var(--sp-brand-primary-hover);
+  --el-button-hover-border-color: var(--sp-brand-primary-hover);
+  --el-button-active-bg-color: var(--sp-brand-primary-active);
+  --el-button-active-border-color: var(--sp-brand-primary-active);
+}
+
+/* input 收紧 */
+.el-input__wrapper {
+  border-radius: var(--sp-radius-md);
+  box-shadow: 0 0 0 1px var(--sp-border) inset;
+  transition: box-shadow 0.15s ease;
+}
+
+.el-input__wrapper:hover {
+  box-shadow: 0 0 0 1px var(--sp-border-strong) inset;
+}
+
+.el-input__wrapper.is-focus {
+  box-shadow: 0 0 0 2px var(--sp-brand-primary) inset;
+}
+
+/* Dialog 圆角 */
+.el-dialog {
+  border-radius: var(--sp-radius-lg);
+}
+
+/* Tag 圆角 */
+.el-tag {
+  border-radius: var(--sp-radius-sm);
+  font-weight: 500;
+}
+
+.el-tag.el-tag--light {
+  border-color: transparent;
+}
+
+/* Tabs 干净化 */
+.el-tabs__nav-wrap::after {
+  background: var(--sp-divider);
+}
+
+.el-tabs__item {
+  font-weight: 500;
+  color: var(--sp-text-muted);
+}
+
+.el-tabs__item.is-active {
+  color: var(--sp-text-primary);
+  font-weight: 600;
+}
+
+.el-tabs__active-bar {
+  background-color: var(--sp-brand-primary);
+}
+
+/* Pagination 精简 */
+.el-pagination {
+  --el-pagination-bg-color: transparent;
+  --el-pagination-button-bg-color: transparent;
+  --el-pagination-hover-color: var(--sp-text-primary);
+  justify-content: flex-end;
+}
+
+.el-pagination .btn-prev,
+.el-pagination .btn-next,
+.el-pagination .el-pager li {
+  background: transparent;
+  font-weight: 500;
+}
+
+.el-pagination .el-pager li.is-active {
+  background: var(--sp-brand-primary);
+  color: var(--sp-text-on-primary);
+}
+
+/* Alert 收紧 */
+.el-alert {
+  border-radius: var(--sp-radius-md);
+  border: 1px solid var(--sp-border);
+}
+
+/* Result 收紧 */
+.el-result__title {
+  font-weight: 600;
+  color: var(--sp-text-primary);
+}
+
+.el-result__subtitle {
+  color: var(--sp-text-muted);
+}
+
+/* Empty 收紧 */
+.el-empty {
+  padding: var(--sp-space-8) 0;
+}
+
+/* Description 收紧 */
+.el-descriptions__label {
+  color: var(--sp-text-muted);
+  font-weight: 500;
+}
+
+.el-descriptions__content {
+  color: var(--sp-text-primary);
+}
+
+/* Select / Dropdown 收紧 */
+.el-select .el-input__wrapper {
+  border-radius: var(--sp-radius-md);
+}
+
+.el-popper {
+  border-radius: var(--sp-radius-md) !important;
+  box-shadow: var(--sp-shadow-md) !important;
+  border: 1px solid var(--sp-border);
+}
+
+/* ============ 响应式 ============ */
+@media (max-width: 1024px) {
+  .page-body {
+    margin: 0 var(--sp-space-3) var(--sp-space-3);
+    padding: var(--sp-space-4);
+  }
+
+  .filter-bar {
+    padding: var(--sp-space-3);
+  }
+
+  .filter-bar .el-form-item {
+    margin-right: var(--sp-space-3);
+  }
+}
+
+@media (max-width: 768px) {
+  .page-body {
+    border-radius: var(--sp-radius-md);
+  }
+}
+
+/* ============ 特征命中高亮 mark — 多色 (2026-09-01) ============
+   全局定义: 详情页 TerminalText 与特征匹配表格/弹窗共用 highlightPatterns 生成
+   <mark class="cmd-hl-0..3">, 弹窗 append-to-body 脱离组件作用域, 必须全局样式才生效.
+   亮色系: 深色终端块 (#0f172a) 上高饱和底 + 深字, 对比强. */
+
+mark.cmd-hl-0 {
+  background: #fde047;
+  color: #0f172a;
+  border-radius: 3px;
+  padding: 0 2px;
+  font-weight: 600;
+}
+
+mark.cmd-hl-1 {
+  background: #39ff14;
+  color: #0f172a;
+  border-radius: 3px;
+  padding: 0 2px;
+  font-weight: 600;
+}
+
+mark.cmd-hl-2 {
+  background: #00e5ff;
+  color: #0f172a;
+  border-radius: 3px;
+  padding: 0 2px;
+  font-weight: 600;
+}
+
+mark.cmd-hl-3 {
+  background: #f472b6;
+  color: #0f172a;
+  border-radius: 3px;
+  padding: 0 2px;
+  font-weight: 600;
+}
+
+/* 工作目录特征命中段 — 琥珀色 (2026-09-22): 与包含特征多色区分, 颜色即语义
+   (黄色系已被包含特征 cmd-hl-0 占用, 用琥珀 #FAC775 表达"目录命中") */
+mark.cmd-hl-cwd {
+  background: #fac775;
+  color: #0f172a;
+  border-radius: 3px;
+  padding: 0 2px;
+  font-weight: 600;
+}
+
+/* 特征区块头「?」引导气泡 (v2.3, 2026-09-22) — 限宽换行;
+   气泡 teleport 到 body 脱离组件作用域, 必须全局定义 (同 cmd-hl 系列) */
+.pe-rule-tip {
+  max-width: 340px;
+  line-height: 1.6;
+}

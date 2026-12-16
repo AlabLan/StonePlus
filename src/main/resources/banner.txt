@@ -1,0 +1,10 @@
+${AnsiColor.BRIGHT_CYAN}
+${AnsiColor.BRIGHT_CYAN}      ███████╗████████╗ ██████╗ ███╗   ██╗███████╗${AnsiColor.BRIGHT_CYAN}   ██████╗ ██╗     ██╗   ██╗███████╗
+${AnsiColor.BRIGHT_CYAN}      ██╔════╝╚══██╔══╝██╔═══██╗████╗  ██║██╔════╝${AnsiColor.BRIGHT_CYAN}   ██╔══██╗██║     ██║   ██║██╔════╝
+${AnsiColor.BRIGHT_CYAN}      ███████╗   ██║   ██║   ██║██╔██╗ ██║█████╗${AnsiColor.BRIGHT_CYAN}     ██████╔╝██║     ██║   ██║███████╗
+${AnsiColor.BRIGHT_CYAN}      ╚════██║   ██║   ██║   ██║██║╚██╗██║██╔══╝${AnsiColor.BRIGHT_CYAN}     ██╔═══╝ ██║     ██║   ██║╚════██║
+${AnsiColor.BRIGHT_CYAN}      ███████║   ██║   ╚██████╔╝██║ ╚████║███████╗${AnsiColor.BRIGHT_CYAN}   ██║     ███████╗╚██████╔╝███████║
+${AnsiColor.BRIGHT_CYAN}      ╚══════╝   ╚═╝    ╚═════╝ ╚═╝  ╚═══╝╚══════╝${AnsiColor.BRIGHT_CYAN}   ╚═╝     ╚══════╝ ╚═════╝ ╚══════╝
+${AnsiColor.BRIGHT_CYAN}
+${AnsiColor.BRIGHT_CYAN}                            ${AnsiColor.BRIGHT_WHITE}StonePlus${AnsiColor.BRIGHT_CYAN}  ${AnsiColor.BRIGHT_MAGENTA}◆${AnsiColor.BRIGHT_CYAN}  ${AnsiColor.WHITE}Host Operations Management Platform${AnsiColor.BRIGHT_CYAN}
+${AnsiColor.BRIGHT_CYAN}

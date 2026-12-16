@@ -1,0 +1,44 @@
+-- =====================================================================
+-- V31: process_managed 新增唯一键 uk_host_account_deploy_path —
+--      同主机同 SSH 账号下部署路径唯一 (三元组身份收口, 2026-11-07)
+--
+-- 动机: (host_id, account_id, deploy_path) 唯一确定一个部署实例, 是后续服务
+--   拓扑 / 制品发布的锚点。一个部署目录下只纳管一个服务: 重复纳管会让启动命令
+--   cd / 特征匹配 / 发布定位互相串。配套把 deploy_path 立为不可变 (update 判等
+--   拒绝 30_087): 改归属或迁移目录 = 删除后重新纳管, 路径不再漂移。
+--   同一实例的两个维度 (名字 / 路径) 各自唯一, 互不替代:
+--   uk_host_account_name (V26) 保留, 本迁移只新增。
+--
+-- ⚠️ 前置条件: 存量若有 (host_id, account_id, deploy_path) 重复行, 本迁移会以
+--   Duplicate entry 失败 (fail-closed, 阻断启动)。发布前先跑体检并人工处理
+--   (join 出 IP/账号便于定位; ids 供按 id 清理, states/created 供判断留谁删谁):
+--     SELECT h.ip, ha.username, d.deploy_path, d.cnt,
+--            d.names AS names, d.ids AS ids,
+--            d.states AS states, d.created AS created_times
+--     FROM (
+--         SELECT host_id, account_id, deploy_path,
+--                COUNT(*)                AS cnt,
+--                GROUP_CONCAT(name)      AS names,
+--                GROUP_CONCAT(id)        AS ids,
+--                GROUP_CONCAT(business_state) AS states,
+--                GROUP_CONCAT(create_time)    AS created
+--         FROM process_managed
+--         GROUP BY host_id, account_id, deploy_path
+--         HAVING cnt > 1
+--     ) d
+--     JOIN host_account ha ON ha.id = d.account_id
+--     JOIN host h          ON h.id  = ha.host_id
+--     ORDER BY h.ip, ha.username, d.deploy_path;
+--   (dev 库 2026-11-07 已清: STOPPED 残留行 test 及其 op_items)
+--
+-- 索引长度: (20 + 20 + 512) × 4B(utf8mb4) = 2208B < InnoDB 单索引 3072B 上限, 可直接建。
+--
+-- 已知边界: 大小写 (ci collation) 在索引/查重看来是同值 — Linux 下可能是不同目录
+--   但被拒, 过严属 fail-closed。尾斜杠已由 create 期归一化收口 (剥尾部 '/', 根目录
+--   保留; 存量不动, 靠删除重建收敛); 存量若存在"剥斜杠后互为重复"的组 (索引不拦,
+--   不阻塞迁移), 可用 TRIM(TRAILING '/' FROM deploy_path) 口径核查后决定是否合并。
+-- =====================================================================
+
+ALTER TABLE `process_managed`
+  ADD UNIQUE KEY `uk_host_account_deploy_path` (`host_id`, `account_id`, `deploy_path`)
+  COMMENT '同主机同 SSH 账号下部署路径唯一, 一个部署目录只纳管一个服务 (V31)';

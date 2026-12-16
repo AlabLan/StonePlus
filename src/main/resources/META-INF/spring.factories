@@ -1,0 +1,11 @@
+# EnvironmentPostProcessor 注册表
+#
+# 注册启动期 AES 密钥校验 (config/CryptoKeyValidator):
+# 缺密钥 / 长度非 32 位 hex / 含非 hex 字符 → 后端直接拒绝启动,
+# 而不是等第一次加解密才报 "AES encrypt failed" (那个报错看不出是"没配密钥")。
+#
+# 位置必须是 classpath 根下的 META-INF/spring.factories —— Boot 通过
+# SpringFactoriesLoader 读它, Spring Boot 3.5 的 EnvironmentPostProcessor
+# 走的是 spring.factories 这条路 (不是 .imports 文件)。
+org.springframework.boot.env.EnvironmentPostProcessor=\
+io.github.alablan.stoneplus.config.CryptoKeyValidator

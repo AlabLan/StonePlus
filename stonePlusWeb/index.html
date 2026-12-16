@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- favicon 走 Vite 资源管线 (产物落 /assets/<hash>.svg)。不能放 public/ 用根路径引用:
+         prod fatjar 下 AuthFilter 只白名单 /assets/** 与 /index.html, 未登录访问 /favicon.svg 直接 401 -->
+    <link rel="icon" type="image/svg+xml" href="/src/assets/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>StonePlus - 主机运维管理</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

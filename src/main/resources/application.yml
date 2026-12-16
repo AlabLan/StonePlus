@@ -1,0 +1,314 @@
+server:
+  # port 由 application-{profile}.yml 各自声明 (dev=8080, prod=${SERVER_PORT})
+  # gzip 压缩: 大列表 JSON (账号分页 500 行 ~150KB / 主机 list) 压到 ~10-20KB; 默认 mime-types
+  # 已含 application/json, 显式写全防默认值漂移; min-response-size=2KB 避免小响应白白压缩.
+  compression:
+    enabled: true
+    min-response-size: 2KB
+    mime-types: application/json,text/html,text/xml,text/plain,text/css,text/javascript,application/javascript
+  servlet:
+    context-path: /
+    encoding:
+      charset: UTF-8
+      force: true
+  tomcat:
+    # multipart 3GB 上传配套 (SPEC_FILE_MANAGEMENT §4.3.2): 默认 2MB, 超限 body 被
+    # Tomcat 静默丢弃且请求仍返回成功 — 必须与 multipart 上限同步放大.
+    max-swallow-size: 3GB
+  # tomcat 线程用 Spring Boot 默认值 (threads.max=200 / min-spare=10 / accept-count=100).
+  # 真需要调大时必须附压测数据 + rationale,禁止凭直觉锁值.
+
+spring:
+  profiles:
+    active: prod
+  application:
+    name: stone-plus
+  main:
+    banner-mode: console
+  servlet:
+    # multipart 上传上限 (SPEC_FILE_MANAGEMENT §4.3.2 / §8.2 三件套之一):
+    # 注意路径是 spring.servlet.multipart — 曾经错写成 server.servlet.multipart
+    # (层级不存在被 Spring 静默忽略), 上传一直按默认 10MB 拒绝; Spring Boot 默认
+    # 1MB 会直接 413, 必须与 stone-plus.file.max-upload-bytes / max-swallow-size 同步放大.
+    multipart:
+      max-file-size: 3GB
+      max-request-size: 3221225472B   # 3GB 单文件 + 1MB 多 part 头部 / boundary 开销
+  # ============== Jackson ==============
+  # 全部时间字段已统一为 java.time.Instant (UTC). Spring Boot 3.x 默认:
+  # - 自动注册 JavaTimeModule
+  # - WRITE_DATES_AS_TIMESTAMPS = false (Instant 序列化为 ISO-8601 "2026-07-02T10:30:00Z")
+  # - 时区由 java 端控制, 不再依赖 spring.jackson.time-zone (Instant 不受其影响)
+  jackson:
+    default-property-inclusion: non_null
+  # ============== Quartz (用户自定义定时任务) ==============
+  # JDBC JobStore + isClustered: 实例间靠 QRTZ_LOCKS 行锁协调, 同一 cron 只触发一次;
+  # QRTZ_* 11 张表由 Flyway V5 管理 (initialize-schema=never, 显式声明 DDL 归 Flyway).
+  # scheduler-name 集群各实例必须一致; instanceId=AUTO 让实例自动区分.
+  quartz:
+    job-store-type: jdbc
+    jdbc:
+      initialize-schema: never
+    scheduler-name: stone-plus-scheduler
+    properties:
+      org:
+        quartz:
+          scheduler:
+            instanceId: AUTO
+          jobStore:
+            isClustered: true
+            clusterCheckinInterval: 15000
+
+# ============== MyBatis-Plus ==============
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+  type-aliases-package: io.github.alablan.stoneplus.**.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    cache-enabled: false
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: ASSIGN_ID
+      insert-strategy: NOT_NULL
+      update-strategy: NOT_NULL
+
+# ============== 业务配置 (DEMO) ==============
+stone-plus:
+  # SSH 框架配置
+  ssh:
+    # SSH 建连超时 (TCP connect + socket 读, JSch setTimeout 语义; 见 StonePlusProperties.Ssh)
+    connect-timeout: 15s
+    # 卡死线程取证: 任一 target 撑满死线未返回时打印其 Java 栈 ([StuckDiag] 前缀).
+    # 生产排查"单target 卡住拖垮整批"时开着; 日志吵可置false (纯旁路观测, 不影响业务行为).
+    stuck-dump-enabled: true
+    thread-pool:
+      # 并发主旋钮 (JDK 池语义: 队列不满不扩线程, 实际并发 = core, max 形同虚设).
+      # 2026-09-11: 30 -> 100 (批量账号校验, 配合 TCP 预检 + 按 ip 轮转, 653 账号最坏 ~1min).
+      # 2026-11-19: 100 -> 200 (通用服务纳管 ~947 目标定时探活全量 ~50s, 扩并发把批数减半;
+      #   配套: 所有 op 默认按主机轮转 interleaveByHost, 避开 sshd MaxStartups 10:30:100).
+      #   实测 200 对探活 wall-clock 无改善 — 瓶颈不在 SSH 并发 (25s), 而在后置串行写库 (23s);
+      #   该瓶颈已由下方 result-dispatch 并行写库解决, 本值保留 200 供大批量账号校验用.
+      # ⚠️ 此值同时是账号 op 派生 timeout_sec 的并发参数 (AccountOperationServiceImpl.deriveTimeoutSec):
+      #   改大后账号类任务的死线会随之缩短 (有 300s 下限), 与并发提升匹配; 探活走默认 5min 不受影响.
+      core-size: 200
+      max-size: 200
+      queue-capacity: 1000   # 适配单 task 最多 500 host: 1 task 提交后留 ~500 排队空间给并发 task
+      keep-alive-seconds: 60
+    # 结果并行分发线程池 (parallelResultDispatch op 写库用, 见 StonePlusProperties.Ssh.ResultDispatch)
+    # 2026-11-19: 定时探活 947 纳管逐条串行写库 ~23s, 并行后压到数秒.
+    # core-size 受生产 DB max-active=100 约束, 留余量给同库其他业务 (探活时段无大账号任务时可调大).
+    result-dispatch:
+      core-size: 32
+      queue-capacity: 2000   # ≥ 单 task 最大 outcome 数 (探活全量纳管 ~947 + 余量)
+  # 加密密钥 (必须由部署方通过环境变量/配置中心注入)
+  #
+  # ⚠️ 开源版不提供任何默认 key: 默认值一旦进公开仓库, 库里的 host_account.password
+  #    密文对所有人可解 (等于没加密)。STONE_PLUS_AES_KEY 未设置时后端<b>启动即失败</b>
+  #    (CryptoKeyValidator 在容器 refresh 期间校验, 直接拒绝启动), 不会带着一把空 key
+  #    跑起来等到第一次加解密才报错。生产部署务必在启动前注入。
+  #    校验口径: 非空 + 恰好 32 个十六进制字符 (16 字节) + 全为 hex 字符。
+  #
+  # ⚠️ 这把 key 一旦参与加密过存量数据, 就绝对不能再变 —— CryptoUtils 是 AES-128-CBC
+  # 且 IV = keyBytes (固定 IV, 非随机), 换 key 会让 key 与 IV 同时错位, 库里所有
+  # host_account.password 密文立刻全部解不开 (日志 `AES decrypt failed`, cause 是 BadPaddingException),
+  # 症状是"重启后端后某账号密码解密失败, 重新保存一次又好了"—— 那不是修好了,
+  # 只是给那条记录换成了当前这把 key; 若 key 仍不稳定, 下次重启会再坏一次.
+  #
+  # 生成方式 (仅限全新空库的首次初始化, 生成后必须安全保存):
+  #    openssl rand -hex 16
+  # ❌ 绝不要每次启动都重新生成 —— 库里有密文之后再换 = 已有密文全部作废.
+  # 生产: 换 key = 全部账号密码作废, 必须走"旧 key 全量解密 → 换 key → 重新加密"的迁移.
+  crypto:
+    aes-key: ${STONE_PLUS_AES_KEY:}
+    rsa-public-key: ${STONE_PLUS_RSA_PUBLIC:}
+    rsa-private-key: ${STONE_PLUS_RSA_PRIVATE:}
+  # ============== 通用任务系统 (v0.3) ==============
+  task:
+    worker:
+      # 10 = 同时 RUNNING 的 task 上限 (JDK 池语义: queue 不满不扩线程, max 形同虚设).
+      # 核心诉求: 定时批量探活 (单 task 长时间占 1 个 Worker 线程) 不挤占用户
+      # 启停等短任务的调度及时性 — 10 个槽位下, 用户操作最多等 1 个槽位.
+      # DB 侧: 任一时刻每 task 最多占 1 连接 (ResultHandler 串行小事务 + 收尾
+      # 一次 batchInsert), 瞬时并发 ≤ Worker 数; Druid max-active 50/100 已覆盖.
+      core-size: 10
+      max-size: 20
+      queue-capacity: 100
+      keep-alive-seconds: 60
+      poll-interval-ms: 1000    # Worker 拉取间隔
+      poll-batch-size: 10       # 每次 poll 最多拉多少 PENDING
+      ssh-queue-threshold: 0.9  # sshExecutor 队列深度占比阈值, 超过则本轮 poll 暂停 (反压)
+                                # 配合 queue=1000, 触发绝对值=500, 对齐单 task 满载容量
+    # ============== 用户自定义定时任务 (Quartz 调度) ==============
+    schedule:
+      enabled: true                # 总开关; false 时启动只清 Quartz group 不注册 (测试 profile 关)
+      job-group: stone-plus-schedule  # Quartz job/trigger group (业务表为唯一真相源, 启动全量重建)
+      default-timezone: Asia/Shanghai # 调度创建时 cron 时区默认值
+      skip-if-running: true        # 上一轮 task 仍 PENDING/RUNNING 则本轮跳过
+  # ============== 用户系统 / RBAC (SPEC §8.3 种子 admin) ==============
+  auth:
+    seed-admin:
+      username: ${STONE_PLUS_ADMIN_USERNAME:admin}
+      email:    ${STONE_PLUS_ADMIN_EMAIL:admin@stone-plus.local}
+      phone:    ${STONE_PLUS_ADMIN_PHONE:18688886666}
+
+  # ============== 权限系统 (SPEC_PERMISSION_SYSTEM, jCasbin) ==============
+  # 双跑期(legacy↔casbin)已于收口结束: 矩阵 IT 证明两通道全等, 现 casbin 为唯一权威通道,
+  # enforce-mode 配置项与 legacy 通道代码已一并移除.
+  permission:
+    # /v3/api-docs 与 /swagger-ui 访问收紧 (D14): true=需 system:apidocs 权限点(种子挂 POWER_USER),
+    # false=旧口径"任意已登录(含 GUEST)可看".
+    apidocs-restricted: true
+
+  # ============== WebShell 交互式终端 (v0.4) ==============
+  # 参数全部有 Java 默认值, 此处显式列出给运维一个调参入口.
+  terminal:
+    # 功能硬开关 (安全默认关, 防误用):
+    #   false 时:
+    #     - 后端所有 WebShell 相关 bean 不注册 (TerminalWebSocketConfig / ShellSessionManager 等 8 个),
+    #       /ws/terminal 路径 404, 新建会话请求 500
+    #     - 前端 /system/features 返回 terminalEnabled: false, 菜单"远程终端"置灰, dialog 提示已关闭
+    #   应急开启 (Spring Boot 原生支持 3 种覆盖, 启动期生效, 运行期改无效, 必须重启):
+    #     1) 环境变量:    STONE_PLUS_TERMINAL_ENABLED=true java -jar stone-plus.jar
+    #     2) 命令行参数:  java -jar stone-plus.jar --stone-plus.terminal.enabled=true
+    #     3) JVM 系统属性: java -Dstone-plus.terminal.enabled=true -jar stone-plus.jar
+    # 注意: 配置文件打进 jar 后改 application.yml 也要重新打包, 上面的覆盖方式更灵活
+    enabled: false
+    # WS 握手 Origin 校验:
+    #   - 留空 (默认) = 同源校验 — 生产同源部署 (前端打进 jar 的 static) 零配置;
+    #     null Origin (curl) 与跨源一律 403
+    #   - 仅经反向代理 / CDN / 独立前端域部署时, 因 Tomcat 看到的 Host 是内网地址
+    #     同源比对会误拒, 必须取消注释并填前端真实域名 (完整 scheme://host:port)
+    allowed-origins:
+      # - https://shell.your-domain.com
+    # 会话限制
+    limits:
+      max-sessions: 50            # 全局并发会话 (每会话独占一条 SSH 连接)
+      max-sessions-per-user: 10   # 单用户并发上限
+      idle-timeout: 30m           # 空闲回收 (用户关 tab 后服务端兜底)
+      max-lifetime: 4h            # 最长存活
+      max-command-bytes: 4096     # 单条命令审计上限 (字节)
+    # 出站背压: cat 大文件时浏览器跟不上 SSH 输出速度的自我保护
+    send-time-limit-ms: 10000     # 单次发送最大阻塞时长
+    send-buffer-size-limit: 1048576  # 发送缓冲上限 1MB
+    connect-timeout: 15s          # SSH 建连 + 认证超时
+    # PTY 初始参数
+    pty:
+      term: xterm-256color
+      columns: 120
+      lines: 32
+
+  # ============== 远端文件管理 (file/, SPEC_FILE_MANAGEMENT) ==============
+  file:
+    max-edit-bytes: 1048576        # 在线编辑 1MB
+    max-preview-bytes: 5242880     # 在线预览 5MB (超限截断)
+    tail-bytes: 262144             # 大日志末尾快照窗口 256KB (GET /files/tail 每次读取的
+                                   # 尾部大小, PROPOSAL_FILE_TAIL §9; 一期只做快照 + 手动刷新;
+                                   # service 层有 8MB 硬顶防误配溢出)
+    max-upload-bytes: 3221225472   # 上传单文件 3 GiB (需与 spring.servlet.multipart 上限配套)
+    list-entry-limit: 2000         # 单目录列目录上限
+    delete-max-items: 5000         # 删除递归遍历上限 (执行时命中直接拒绝, 引导走终端)
+    delete-scan-time-limit: 10s    # 删除递归遍历时间上限
+    delete-preview-items: 200      # 删除预览清单展示条数
+    copy-move-max-entries: 2000    # 复制/移动的源目录条目上限 (超限直接拒绝, 引导走终端 —
+                                   # 同步端点没有进度可报, 几万文件会让用户对着转圈等到超时)
+    copy-move-timeout: 10m         # 复制/移动的远端命令执行超时 (远松于 probe-timeout)
+    download-ticket-ttl: 60s       # 一次性下载票据有效期
+    probe-timeout: 10s             # file --mime-encoding / md5sum 等远端命令超时
+    elevated-timeout: 30s          # sudo 高权限通道的命令超时 (V13.5). 高权限读写走 exec 通道
+                                   # (SFTP 无法提权), 一次请求要跑 sudo cat / find -printf / md5sum
+                                   # 等几条命令, 5MB 级预览单条 cat 就可能到秒级 —— 用 10s 探测
+                                   # 超时会把正常的大文件预览判成失败
+    elevated-list-max-bytes: 1048576  # 高权限列目录的输出上限 (V13.5). 列表整体是一次性进内存的
+                                   # stdout, 命令侧用 | head -c 截断; 每条约 100-200 字节,
+                                   # 1MB 足够覆盖 list-entry-limit 那么多条目
+    connect-timeout: 15s           # SSH 建连 + 认证超时
+    remote-encoding: UTF-8         # 远端 SFTP 文件名字符集 (SPEC §11.2.7).
+                                   # v1 仅写入审计, 不做 transcoding — GBK locale 主机上的中文文件名会乱码,
+                                   # transcoding 留 v2 (与 application/octet-stream 切换合并设计)
+
+  # ============== 通用进程纳管 (process/ 包, 2026-10-26 收口硬编码常量) ==============
+  process:
+    exec-start-timeout: 8s        # exec_start 单条命令超时 (父 bash 设计为立即返回;
+                                  # 慢 profile/高负载机器放大; 超时后仍进入观察轮询, 不直接判失败)
+    match-timeout: 8s             # 特征匹配命令超时 (ps+grep; 大进程表主机放大)
+    probe-timeout: 5s             # 探测小命令超时 (kill -0 / ps stat / /proc 读)
+    match-window: 30s             # 启动后特征匹配轮询总窗口 (慢启动程序的核心参数)
+    match-poll-interval: 1s       # 启动确认窗/停止观察窗的轮询间隔
+    stop-grace-sec: 30            # 优雅停止等死总预算 (墙钟秒; 每 wait-poll-ms 探测一轮,
+                                  # 到点未死升级 KILL; 0=不等直接 KILL)
+    kill-wait-sec: 5              # KILL 后等死预算 (秒, 2026-11-27) — 任何路径发 SIGKILL
+                                  # 后等死透再进死后观察; 大进程退出清理秒级, 立即探测
+                                  # 会假判 ALIVE; 0=禁用(旧行为); 快死程序首轮即出
+    wait-poll-ms: 500           # 等死轮询间隔 (ms) — TERM/KILL 等死共用 (v5 收窄自 1s)
+    stop-revive-watch-seconds: 20      # 停止后拉起观察窗缺省 (秒, 前端未传 reviveWatchSeconds
+                                  # 时; 0=单轮裁决; 2026-11-27 由 stop-observe-seconds 改名)
+    restart-revive-watch-seconds: 0    # 重启停止阶段拉起观察窗 (0=单轮裁决; 死确认由
+                                  # start 预匹配兜底; 2026-11-27 由 restart-observe-seconds 改名)
+    batch-max-items: 100        # 批量操作单批上限 (4 个 /process/*/batch 端点共用; 超限整单 400)
+    batch-timeout-seconds: 900  # 批量任务级超时 (秒) — 批量提交派生 task.timeout_sec, 不走默认 5 分钟
+
+  # ============== 服务发版 (release/, SPEC_RELEASE_ROLLBACK) ==============
+  release:
+    # 全局行级并发上限 = releaseExecutor 线程数 = 全局 Semaphore 许可数 (跨发布单共享).
+    # 2026-11-26: 5 → 10 (60 目标扩吞吐). 真实 SSH 并发 = min(此值, 目标主机数×host-concurrency),
+    # 每行一条 SSH + 一条 SFTP 连接; MINA 阻塞钉死载体线程, 不能虚拟线程化, 加的是平台线程.
+    # DB 侧只在阶段边界短事务写库 (不整行持连接), prod max-active=100 留有余量.
+    thread-pool-size: 10
+    # 仅吸收"许可归还 → 线程退出"微小时序窗口, 正常恒空; 不是节流器, 给大无意义.
+    queue-capacity: 10
+    # 每台主机同时执行的行数 (ReleaseRunContext 每主机 Semaphore 的许可数).
+    # 原硬编码 1 (完全串行), 2026-11-26 默认 2: 同机彼此独立的服务可两行并行.
+    # ⚠️ 放宽前确认同机多服务端口/配置无依赖、启动顺序无关, 否则 STOP_VERIFY_FAILED /
+    #    START_PRE_MATCH_READY 红线判定会被搅乱; 建议 ≤2.
+    host-concurrency: 2
+
+# ============== API 文档 (springdoc-openapi, 原 Knife4j 4.5 不兼容 Spring 6.2) ==============
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+  show-actuator: false
+
+# ============== 日志 ==============
+logging:
+  level:
+    root: INFO
+    io.github.alablan.stoneplus: DEBUG
+    org.springframework: WARN
+    com.baomidou.mybatisplus: WARN
+  file:
+    path: logs
+
+# ============== Spring Boot Actuator ==============
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+  info:
+    # java / os contributor 显式启用 (Spring Boot 3.5 默认 true, 显式声明避免默认值变更)
+    # build / git contributor 默认 disabled 且依赖 maven 插件生成文件, 不启用
+    java:
+      enabled: true
+      mode: full
+    os:
+      enabled: true
+      mode: full
+    # 防御性脱敏: 仅对 EnvironmentInfoContributor 范围内的 KV 生效 (即 /actuator/info),
+    # 不影响 /actuator/env 或 /actuator/configprops (这俩 endpoint 当前未 expose)
+    values:
+      - pattern: '.*password.*'
+        mode: simple
+      - pattern: '.*secret.*'
+        mode: simple
+      - pattern: '.*key.*'
+        mode: simple

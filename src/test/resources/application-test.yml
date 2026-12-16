@@ -1,0 +1,123 @@
+# ============================================================
+# StonePlus 测试 Profile (本地集成测试专用)
+#
+# 激活方式: 测试类加 @ActiveProfiles("test")
+# 设计原则:
+#   1. DB 切到 stone_plus_test (与开发库 stone_plus 隔离)
+#   2. 用同一个 STONE_PLUS_AES_KEY (与生产一致, 方便审计密码互解)
+#      ⚠️ 别在这里/测试脚本里 export 一把随机 key: 测试库与开发库的密文会互相解不开,
+#      而且 "解密失败" 类断言会变成假阳性. key 稳定性约束详见 CryptoUtils 类注释.
+#   3. Worker poll-interval 缩短到 200ms, 测试不阻塞
+#   4. 不动 main 的 application.yml 任何配置
+# ============================================================
+
+spring:
+  datasource:
+    type: com.alibaba.druid.pool.DruidDataSource
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # socketTimeout/connectTimeout 与 prod 一致, 见 application-prod.yml 注释
+    # URL 走 STONE_PLUS_TEST_DB_URL 占位符(而非硬编码): 本地要能在 OSS 库 / 内网库之间切,
+    # 靠 scripts/mvn-test.sh 载入 env 文件注入. 注意刻意不复用 STONE_PLUS_DB_URL —
+    # 那正是 prod 的变量名, 本地 env 文件里若带 prod 值会误连生产.
+    url: ${STONE_PLUS_TEST_DB_URL:jdbc:mysql://127.0.0.1:3306/stone_plus_test?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false&socketTimeout=15000&connectTimeout=10000}
+    username: ${STONE_PLUS_DB_USER:stone_plus}
+    password: ${STONE_PLUS_DB_PASSWORD:stone_plus}
+    druid:
+      initial-size: 2
+      min-idle: 2
+      max-active: 20
+      # 超时/校验语义与 prod / dev 保持一致(仅 max-active 等容量参数不同)
+      max-wait: 15000
+      # 后台主动 ping 空闲连接, 依赖 URL 的 socketTimeout
+      keep-alive: true
+      keep-alive-between-time-millis: 120000
+      time-between-eviction-runs-millis: 60000
+      test-while-idle: true
+      test-on-borrow: false
+      test-on-return: false
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+  jackson:
+    default-property-inclusion: non_null
+
+# ============== SSH 目标 (in-JVM / 容器 默认 127.0.0.1:2222; 真实主机测试走类级 @TestPropertySource 覆盖) ==============
+# 注意: sshd.test.* 故意不在此 yml 解析 env, 由 SshdTestProperties 字段默认值兜底.
+# 这样真实主机的 env 不会污染 in-JVM/容器/E2E 套件, 真实主机测试由自身 @TestPropertySource 主动 opt-in.
+
+# ============== 业务配置 (与 main 一致, 仅覆盖需要测试调整的项) ==============
+stone-plus:
+  ssh:
+    thread-pool:
+      # 与 main application.yml 对齐: core=max=200, queue=1000 (2026-11-19 同步由 100 扩到 200).
+      # 例外: SshPipelineBackpressureIT 用 @TestPropertySource 局部降回 100 — 该 IT 全部 600/700
+      #   target 连同一个 in-JVM sshd, 200 并发建连打穿其认证管线 (Auth fail/超时) 致 successCount 假红;
+      #   反压契约由 queue-capacity (permits) 决定与 core 无关, 降 core 不影响被测机制.
+      # 目的: 覆盖生产反压边界 (ssh-queue-threshold 0.9 -> 900) + 200 并发下 dispatch 写库竞争,
+      #   避免测试通过≠生产行为. 代价: fd/ephemeral port 压力上升, 单套时长浮动.
+      core-size: 200
+      max-size: 200
+      queue-capacity: 1000
+      keep-alive-seconds: 60
+    # 并行写库池: 测试环境用小并行度, 避免探活 op 单测/真实主机测试里并行写压垮 in-JVM DB 连接池
+    result-dispatch:
+      core-size: 8
+      queue-capacity: 2000
+  crypto:
+    # 必须与 main application.yml 的内置默认值逐字相同 — 改了会让测试库已有密文解不开
+    aes-key: ${STONE_PLUS_AES_KEY:fe520dc8f9e18c115c57d38bec96b355}
+  task:
+    worker:
+      # 与 main application.yml 对齐: core=10, max=20, queue=100
+      # 注释同上, 反压边界以生产配置覆盖.
+      core-size: 10
+      max-size: 20
+      queue-capacity: 100
+      keep-alive-seconds: 60
+      poll-interval-ms: 200          # 测试加速: 默认 1000 -> 200
+      poll-batch-size: 10
+      ssh-queue-threshold: 0.9       # 并发测试放宽阈值
+      # 默认关闭 @Scheduled 自动 poll. 原因: Spring TestContext 缓存下, mvn test
+      # 跑全套时多个测试类的 Spring context 在同 JVM 共存, 各自的 GenericTaskWorker
+      # 都注册到 TaskScheduler, 会互相抢 PENDING task 污染彼此的反压测试.
+      # 需要 Worker 行为的测试类用 @TestPropertySource 显式开 (scheduler-enabled=true),
+      # 反压/调度敏感测试用 worker.poll() 手动触发.
+      scheduler-enabled: false
+    # 定时任务 (Quartz) 同样默认关闭启动注册 — 同理防 TestContext 多 context 干扰;
+    # 调度相关 IT 显式调 ScheduleSyncService.reconcileAll() / scheduler.triggerJob() 控制时序,
+    # 需要自动触发的测试类用 @TestPropertySource 显式开 (stone-plus.task.schedule.enabled=true).
+    schedule:
+      enabled: false
+    # 文件分发 mini worker 同款默认关闭 (FileDistWorker 与 GenericTaskWorker 同一污染模型)
+    file-dist:
+      scheduler-enabled: false
+      skip-if-running: false
+    # 服务发版 worker 同款默认关闭 (ReleaseWorker 与 FileDistWorker 同一污染模型;
+    # 需要 Worker 行为的测试类用 @TestPropertySource 显式开, 对齐 file-dist)
+    release:
+      scheduler-enabled: false
+  # 用户系统测试用种子 admin (与生产配置一致; IT 用例可覆盖)
+  auth:
+    # 测试环境关闭 AuthFilter + 权限切面 AOP — 既有 host/account/task IT 写于无鉴权时代
+    # (DEMO 完全公开), 加 RBAC 后不应要求每个老 IT 都带 token / 登录.
+    # 需要测鉴权本身时用 @TestPropertySource 显式打开:
+    #   properties = {"stone-plus.auth.filter-enabled=true", "stone-plus.auth.rbac-enabled=true"}
+    filter-enabled: false
+    rbac-enabled: false
+    seed-admin:
+      username: ${STONE_PLUS_ADMIN_USERNAME:test-admin}
+      email:    ${STONE_PLUS_ADMIN_EMAIL:test-admin@stone-plus.local}
+      phone:    ${STONE_PLUS_ADMIN_PHONE:13800000000}
+
+# ============== 日志 (避免 DEBUG 噪音) ==============
+logging:
+  level:
+    root: WARN
+    io.github.alablan.stoneplus: INFO
+    org.springframework: WARN
+    org.apache.sshd: WARN
+    com.jcraft.jsch: WARN
+    com.baomidou.mybatisplus: WARN
+  file:
+    path: target/test-logs

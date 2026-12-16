@@ -1,0 +1,47 @@
+server:
+  port: ${SERVER_PORT:8080}
+spring:
+  datasource:
+    type: com.alibaba.druid.pool.DruidDataSource
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # socketTimeout: 网络读空闲超时, 探活卡死事故的治本项(空闲连接被 Druid 校验时无上限阻塞)。
+    # 取 15s: 本项目查询全是主键/分页短查询(实测活跃查询最大 79ms), 远小于 Pipeline 300s 死线。
+    # ⚠️ 该超时同样约束 Flyway 启动迁移的 DDL 会话: ALTER TABLE(DROP/ADD COLUMN 等)在
+    # OceanBase MySQL 5.7 兼容模式下走表重建, 单条可达分钟级 → 会话 socketTimeout 15s
+    # 会在迁移期掐断读等待。2026-11-26 实测 V36-V39 迁移最终成功(各版本 installed_on
+    # 间隔 20s~80s), 但遇大表 DDL 或窗口抖动可能假死/中断; 治本方案 = 迁移期用
+    # STONE_PLUS_DB_URL 环境变量放宽 socketTimeout, 或 DDL 手工预执行后 baseline。
+    # ⚠️ 开源版不提供任何默认连接信息: url/账号/口令必须由部署方通过环境变量注入,
+    #    缺失时 Spring 直接启动失败 (占位符无法解析), 避免"默认值兜底"把真实基础设施
+    #    地址固化进公开仓库。必填三项: STONE_PLUS_DB_URL / STONE_PLUS_DB_USER / STONE_PLUS_DB_PASSWORD。
+    url: ${STONE_PLUS_DB_URL}
+    username: ${STONE_PLUS_DB_USER}
+    password: ${STONE_PLUS_DB_PASSWORD}
+    druid:
+      initial-size: 10
+      min-idle: 10
+      max-active: 100
+      # 池耗尽最多等 15s 再抛 (Druid 默认 -1 = 无限等待)。与 socketTimeout 对齐:
+      # 连接拿到后最多跑 15s, 空等 60s 没意义
+      max-wait: 15000
+      # 后台驱逐线程主动 ping 空闲连接, 让死连接当次销毁。
+      # 依赖 URL 的 socketTimeout, 否则驱逐线程会被无上限的 ping 卡死。
+      keep-alive: true
+      keep-alive-between-time-millis: 120000
+      time-between-eviction-runs-millis: 60000
+      test-while-idle: true
+      # 借出/归还都不逐次校验(校验已由 test-while-idle + keep-alive 覆盖),
+      # 显式写出避免被误改成每次借还都 ping
+      test-on-borrow: false
+      test-on-return: false
+  flyway:
+    enabled: true
+
+logging:
+  level:
+    root: INFO
+    io.github.alablan.stoneplus: INFO
+  logback:
+    rollingpolicy:
+      max-file-size: 100MB
+      max-history: 60

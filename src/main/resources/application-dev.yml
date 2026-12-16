@@ -1,0 +1,64 @@
+server:
+  port: 8080
+
+spring:
+  datasource:
+    type: com.alibaba.druid.pool.DruidDataSource
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # socketTimeout/connectTimeout 与 prod 一致, 见 application-prod.yml 注释
+    url: jdbc:mysql://127.0.0.1:3306/stone_plus?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false&socketTimeout=15000&connectTimeout=10000
+    username: ${STONE_PLUS_DB_USER:stone_plus}
+    # 本地开发库口令, 默认与用户名同名 (仅本地开发用, 生产必须显式注入)。
+    password: ${STONE_PLUS_DB_PASSWORD:stone_plus}
+    druid:
+      initial-size: 5
+      min-idle: 5
+      max-active: 50
+      # 超时/校验语义三环境必须一致, 否则本地复现不了线上问题
+      max-wait: 15000
+      # 后台主动 ping 空闲连接, 依赖 URL 的 socketTimeout
+      keep-alive: true
+      keep-alive-between-time-millis: 120000
+      time-between-eviction-runs-millis: 60000
+      test-while-idle: true
+      test-on-borrow: false
+      test-on-return: false
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+    # 2026-09-03: V13/V14 改过 checksum, 老的 flyway_schema_history 记录的 checksum 不匹配
+    # 会直接拒启动. dev 环境开 repair-on-migrate 自动同步历史 checksum, 生产不开
+    # (生产要严格校验未篡改的 DDL). 改完 release 给运维后这条注释保留, 别再删.
+    # repair-on-migrate: true
+
+# 用户系统 dev 覆盖 (走 env var, 与 main 配置保持一致即可)
+stone-plus:
+  crypto:
+    # 仅本地开发用的固定 key (公开仓库里这只保护本地测试数据, 不用于任何生产库)。
+    # 生成: openssl rand -hex 16; 一旦库里有密文就不要再改, 改了已有密文全部解不开。
+    aes-key: ${STONE_PLUS_AES_KEY:fe520dc8f9e18c115c57d38bec96b355}
+  auth:
+    seed-admin:
+      username: ${STONE_PLUS_ADMIN_USERNAME:admin}
+      email:    ${STONE_PLUS_ADMIN_EMAIL:admin@stone-plus.local}
+      phone:    ${STONE_PLUS_ADMIN_PHONE:13800000000}
+  # WebShell dev 联调: vite dev server (5173) 与后端 (8080) 跨源,
+  # 且 vite 代理的 changeOrigin 只改 Host 不改 Origin, 必须显式放行.
+  # originGuard 按 Origin 字符串精确匹配 (不做 DNS 归一) — localhost 与 127.0.0.1
+  # 是两个不同的源, 两个都放 (2026-11-10 实测: 用 127.0.0.1:5173 访问被 403,
+  # 浏览器侧 1006, 前端只能落"未知原因"兜底文案)
+  terminal:
+    allowed-origins:
+      - http://localhost:5173
+      - http://127.0.0.1:5173
+
+logging:
+  level:
+    io.github.alablan.stoneplus: DEBUG
+    io.github.alablan.stoneplus.ssh: TRACE
+    # WebShell 出问题时, 临时把下面三行打开可看 Spring WS 升级 + Tomcat WS 容器 trace,
+    # 排完恢复注释. 默认关 (开 TRACE 日志会爆).
+    # org.springframework.web.socket: TRACE
+    # org.apache.tomcat.websocket: DEBUG
+    # org.apache.tomcat.websocket.server: DEBUG

@@ -1,0 +1,138 @@
+/**
+ * StonePlus Design Tokens
+ * 高级但不寡淡 — 深靛蓝主色 + teal 强调 + 鲜明状态色 + 冷调画布
+ * 1px 边框 > 阴影 ; 8px 统一圆角 ; 4-8-12-16 间距
+ */
+:root {
+  color-scheme: light;
+
+  /* ============ 品牌色 — 深靛蓝 (有温度, 不是纯黑) ============ */
+  --sp-brand-primary: #1e3a8a;        /* indigo-800 深靛蓝 */
+  --sp-brand-primary-hover: #1e40af;  /* indigo-700 */
+  --sp-brand-primary-active: #1e3a8a;
+  --sp-brand-primary-deep: #172554;    /* indigo-950 备用 */
+  --sp-accent: #14b8a6;               /* teal-500 提亮版强调色 */
+  --sp-accent-hover: #0d9488;         /* teal-600 */
+  --sp-accent-soft: #ccfbf1;          /* teal-100 */
+
+  /* ============ 语义色 (鲜明, 用于标签/状态) ============ */
+  --sp-success: #10b981;              /* emerald-500 */
+  --sp-success-strong: #047857;       /* emerald-700 — 用于文字 */
+  --sp-warning: #f59e0b;              /* amber-500 */
+  --sp-warning-strong: #b45309;       /* amber-700 */
+  --sp-danger: #ef4444;               /* red-500 */
+  --sp-danger-strong: #b91c1c;        /* red-700 */
+  --sp-info: #64748b;                 /* slate-500 */
+
+  /* ============ 文字 (3 级灰度) ============ */
+  --sp-text-primary: #0f172a;         /* slate-900 — 标题、关键数字 */
+  --sp-text-secondary: #475569;       /* slate-600 — 正文、按钮 */
+  --sp-text-muted: #94a3b8;           /* slate-400 — 辅助、占位、timestamp */
+  --sp-text-disabled: #cbd5e1;        /* slate-300 */
+  --sp-text-on-primary: #ffffff;      /* 主色按钮上的文字 */
+
+  /* ============ 表面 — 画布加冷调, 跟卡片有层次 ============ */
+  --sp-surface-canvas: #f1f5f9;       /* slate-100 — 整页底, 有色感 */
+  --sp-surface-raised: #ffffff;       /* 卡片 / 弹窗 */
+  --sp-surface-subtle: #f8fafc;       /* slate-50 — filter-bar */
+  --sp-surface-hover: #e2e8f0;        /* slate-200 — 表格 hover / 菜单 hover */
+  --sp-primary-soft: #dbeafe;         /* blue-100 — 主色淡背景 */
+  --sp-primary-soft-2: #eff6ff;       /* blue-50 — 主色极淡背景 */
+  --sp-success-soft: #d1fae5;         /* emerald-100 */
+  --sp-warning-soft: #fef3c7;         /* amber-100 */
+  --sp-danger-soft: #fee2e2;          /* red-100 */
+  --sp-accent-soft: #ccfbf1;          /* teal-100 */
+
+  --sp-console-bg: #0f172a;
+  --sp-console-border: #1e293b;
+  --sp-console-text: #e2e8f0;
+
+  /* ============ 边框 (1px 极淡) ============ */
+  --sp-border: #e2e8f0;               /* slate-200 */
+  --sp-border-strong: #cbd5e1;        /* slate-300 */
+  --sp-divider: #f1f5f9;              /* slate-100 — 表格内分隔 */
+
+  /* ============ 侧栏 (浅色, active 用主色实心有视觉冲击) ============ */
+  --sp-sidebar-bg: #ffffff;
+  --sp-sidebar-border: #e2e8f0;
+  --sp-sidebar-text: #64748b;         /* slate-500 */
+  --sp-sidebar-text-active: #ffffff;
+  --sp-sidebar-hover: #f1f5f9;
+  --sp-sidebar-active: var(--sp-brand-primary); /* 主色实心 — 视觉强 */
+  --sp-sidebar-active-text: #ffffff;
+  --sp-sidebar-active-indicator: var(--sp-accent); /* teal — 左侧 2px 强调条 */
+
+  /* ============ 间距 ============ */
+  --sp-space-1: 4px;
+  --sp-space-2: 8px;
+  --sp-space-3: 12px;
+  --sp-space-4: 16px;
+  --sp-space-5: 20px;
+  --sp-space-6: 24px;
+  --sp-space-8: 32px;
+  --sp-space-10: 40px;
+  --sp-space-12: 48px;
+
+  /* ============ 圆角 (统一 8px) ============ */
+  --sp-radius-sm: 6px;
+  --sp-radius-md: 8px;
+  --sp-radius-lg: 12px;
+  --sp-radius-xl: 16px;
+
+  /* ============ 字体 ============ */
+  --sp-font-family: 'Inter', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, sans-serif;
+  --sp-font-mono: 'JetBrains Mono', 'SF Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  /* 字号阶梯 (2026-08-18 调整: md 14→16 主调, sm/xs/lg 同比 +1; xl/2xl/3xl 保留大字号冲击) */
+  --sp-font-size-xs: 13px;
+  --sp-font-size-sm: 14px;
+  --sp-font-size-md: 16px;
+  --sp-font-size-lg: 17px;
+  --sp-font-size-xl: 20px;
+  --sp-font-size-2xl: 24px;
+  --sp-font-size-3xl: 32px;
+
+  /* ============ 阴影 (略带温度, 不用 1px 边框替代所有) ============ */
+  --sp-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --sp-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.05);
+  --sp-shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08), 0 2px 4px rgba(15, 23, 42, 0.04);
+  --sp-shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.12);
+  --sp-shadow-primary: 0 4px 12px rgba(30, 58, 138, 0.18);  /* 主色阴影, 用于主按钮 hover */
+
+  /* ============ Element Plus 主题变量映射 ============ */
+  --el-color-primary: var(--sp-brand-primary);
+  --el-color-primary-light-3: #4263eb;
+  --el-color-primary-light-5: #7c93f3;
+  --el-color-primary-light-7: #c3d0fa;
+  --el-color-primary-light-8: #dbe5fc;
+  --el-color-primary-light-9: #eef2fe;
+  --el-color-primary-dark-2: var(--sp-brand-primary-hover);
+  --el-color-success: var(--sp-success);
+  --el-color-warning: var(--sp-warning);
+  --el-color-danger: var(--sp-danger);
+  --el-color-info: var(--sp-info);
+  --el-text-color-primary: var(--sp-text-primary);
+  --el-text-color-regular: var(--sp-text-secondary);
+  --el-text-color-secondary: var(--sp-text-muted);
+  --el-text-color-placeholder: var(--sp-text-muted);
+  --el-text-color-disabled: var(--sp-text-disabled);
+  --el-border-color: var(--sp-border);
+  --el-border-color-light: var(--sp-divider);
+  --el-border-color-lighter: #f8fafc;
+  --el-border-radius-base: var(--sp-radius-md);
+  --el-border-radius-small: var(--sp-radius-sm);
+  --el-bg-color-page: var(--sp-surface-canvas);
+  --el-bg-color: var(--sp-surface-raised);
+  --el-fill-color-light: var(--sp-surface-subtle);
+  --el-fill-color-blank: var(--sp-surface-raised);
+  --el-box-shadow-light: var(--sp-shadow-sm);
+  --el-box-shadow: var(--sp-shadow-sm);
+
+  /* ============ Element Plus 字号阶梯 (2026-08-18: 跟随 sp token 调整, 让 EP 组件与 sp 页面文字一致) ============ */
+  --el-font-size-extra-small: var(--sp-font-size-xs);     /* 13px */
+  --el-font-size-small: var(--sp-font-size-sm);           /* 14px */
+  --el-font-size-base: var(--sp-font-size-md);             /* 16px — 正文基准 */
+  --el-font-size-medium: var(--sp-font-size-lg);           /* 17px */
+  --el-font-size-large: var(--sp-font-size-xl);            /* 20px */
+  --el-font-size-extra-large: var(--sp-font-size-2xl);     /* 24px */
+}
+

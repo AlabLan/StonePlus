@@ -1,0 +1,11 @@
+-- V29 (2026-11-03): 角色体系 v3 — 移除 user.role 列.
+--
+-- 背景: 角色体系升级为"两层模型"(SPEC_PERMISSION_SYSTEM §0.2 v3 决策):
+-- ADMIN 为唯一特殊角色(单行通配 p r:ADMIN '*' allow), GUEST/USER/POWER_USER
+-- 四档枚举与继承链退役, 预设 11 角色 + 自定义角色同层(全部走 casbin g 行).
+-- user.role 列作为"主角色展示口径"完成历史使命, 权限判定早已唯一归属 casbin g;
+-- 用户-角色绑定多对多由 sys_policy g 行表达, DB 不再留第二真相源.
+--
+-- 存量绑定迁移 (幂等, 放种子服务 PermissionSeedServiceImpl 实现, 不进本文件 —
+-- 该系统 DDL 走 Flyway, 数据治理走种子段, 与 V27 以来约定一致).
+ALTER TABLE user DROP COLUMN role;
