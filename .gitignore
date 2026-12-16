@@ -55,8 +55,8 @@ docker/
 ### 只有本地工作稿不入库: 放在 docs/local/ 下
 docs/local/
 
-### 实验材料 (导入模拟 lab, 本地不跟踪) ###
-ops/proc-sim-lab/
+### ops/ 运维部署材料 (systemd 单元 / 实验模拟 lab 等), 本地自留不入库 ###
+ops/
 
 ### Frontend dist (built by stonePlusWeb; copy via scripts/copy-frontend.sh) ###
 src/main/resources/static/
