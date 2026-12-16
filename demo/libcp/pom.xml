@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!--
+        发版管理 / 回滚 / 服务集重启验证 用的最小服务 —— LIB 分离形态。
+        与 demo-fatjar 行为完全一致（随机端口 + GET /ok 返回 ok），
+        但依赖不打进主 jar：主 jar + target/lib/ 用 java -cp 启动。
+        注意：不要给本工程加 spring-boot-maven-plugin（repackage 会破坏分离形态）。
+    -->
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.5.0</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>io.github.alablan.stoneplus.demo</groupId>
+    <artifactId>demo-libcp</artifactId>
+    <version>1.0.0</version>
+    <name>demo-libcp</name>
+    <description>Minimal verification target for release/rollback/restart flows (separated lib/ + java -cp)</description>
+
+    <properties>
+        <java.version>21</java.version>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <!-- 产物名用 Maven 默认 artifactId-<version>.jar，随 <version> 变：
+             方便发版工具按 demo-libcp-*.jar 之类的 pattern 匹配/备份多版本产物 -->
+        <plugins>
+            <!-- 把运行期依赖复制到 target/lib/，与主 jar 分离 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>3.8.1</version>
+                <executions>
+                    <execution>
+                        <id>copy-dependencies-to-lib</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>copy-dependencies</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.directory}/lib</outputDirectory>
+                            <includeScope>runtime</includeScope>
+                            <!-- 文件名不带版本号：跨发版 java -cp 命令保持不变 -->
+                            <stripVersion>true</stripVersion>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

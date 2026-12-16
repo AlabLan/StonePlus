@@ -1,0 +1,7 @@
+server:
+  # 0 = 随机端口；实际端口看启动日志里的 DEMO-READY 行（或用 --server.port=xxxx 固定）
+  port: 0
+
+spring:
+  application:
+    name: demo-fatjar
