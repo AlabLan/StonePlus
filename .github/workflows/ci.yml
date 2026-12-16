@@ -1,0 +1,126 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  STONE_PLUS_DB_URL: jdbc:mysql://127.0.0.1:3306/stone_plus_test?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false&socketTimeout=15000&connectTimeout=10000
+  STONE_PLUS_DB_USER: root
+  STONE_PLUS_DB_PASSWORD: root
+  STONE_PLUS_AES_KEY: fe520dc8f9e18c115c57d38bec96b355
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: 21
+          distribution: temurin
+      - name: Cache Maven dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-
+      - name: Run unit tests
+        run: mvn test -B
+
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: stone_plus_test
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: 21
+          distribution: temurin
+      - name: Cache Maven dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-
+      - name: Run integration tests (with MySQL)
+        run: mvn verify -B -Pskip-frontend
+
+  aes-key-failfast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: 21
+          distribution: temurin
+      - name: Cache Maven dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-
+      - name: Build backend jar
+        run: mvn package -B -DskipTests -Pskip-frontend
+      # 缺 AES 密钥必须"启动即失败", 而不是等第一次加解密才报错。
+      # 这条断言守住的是 fail-fast 的语义: 报错要指向"未配置密钥"并给出生成命令。
+      - name: Assert startup fails fast without AES key
+        run: |
+          set +e
+          output=$(env -u STONE_PLUS_AES_KEY \
+            STONE_PLUS_DB_URL="jdbc:mysql://127.0.0.1:3306/stone_plus_test" \
+            STONE_PLUS_DB_USER=root STONE_PLUS_DB_PASSWORD=root \
+            java -jar target/stone-plus.jar --spring.profiles.active=prod 2>&1)
+          status=$?
+          set -e
+          echo "$output" | tail -20
+          if [ "$status" -eq 0 ]; then
+            echo "::error::缺少 STONE_PLUS_AES_KEY 时后端不应启动成功"
+            exit 1
+          fi
+          echo "$output" | grep -q "AES 密钥未配置" || {
+            echo "::error::启动失败信息未指向 AES 密钥未配置"
+            exit 1
+          }
+          echo "$output" | grep -q "openssl rand -hex 16" || {
+            echo "::error::启动失败信息未给出密钥生成命令"
+            exit 1
+          }
+          echo "OK: 缺少 AES 密钥时启动即失败, 且信息可操作"
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+        working-directory: stonePlusWeb
+      - name: Type-check and build frontend
+        run: pnpm build
+        working-directory: stonePlusWeb

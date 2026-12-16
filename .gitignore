@@ -1,0 +1,116 @@
+HELP.md
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+### .idea/ 会被 IDE 反复重新生成 (含本机 Maven 仓库地址等环境信息), 必须忽略 ###
+.idea/
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+### Mac ###
+.DS_Store
+
+### Logs ###
+*.log
+logs/
+
+### Sensitive configs ###
+**/application-local.yml
+**/application-local.yaml
+**/application-secret.yml
+
+### Local secrets (export scripts, real SSH creds, etc.) ###
+secret/
+
+
+docker/
+
+### docs/ 是仓库正式文档目录 (release notes / 图片资源等), 整体入库 ###
+### 只有本地工作稿不入库: 放在 docs/local/ 下
+docs/local/
+
+### 实验材料 (导入模拟 lab, 本地不跟踪) ###
+ops/proc-sim-lab/
+
+### Frontend dist (built by stonePlusWeb; copy via scripts/copy-frontend.sh) ###
+src/main/resources/static/
+stonePlusWeb/dist/
+stonePlusWeb/node_modules/
+### 无斜杠的模式匹配任意层级同名目录: 根下 / stonePlusWeb 下 / 任何子模块下的 .pnpm-store 都命中
+.pnpm-store/
+
+### 前端类型声明文件 — 必须入库, 否则新克隆无法构建 ###
+### auto-imports.d.ts / components.d.ts: unplugin 按源码生成, 内容确定, 逐次一致;
+### src/api/schema.d.ts: openapi-typescript 按后端 /v3/api-docs 生成, 后端接口变更时
+###   需在起着的后端上跑 `pnpm gen:api` 重新生成并提交.
+### 三个文件缺失会让 `pnpm build` 的 vue-tsc 类型检查直接失败 (tsc 先于 vite build 执行).
+### 下面三行是显式白名单: 防止日后有人加 "*.d.ts" 之类的忽略规则把它们误伤.
+!stonePlusWeb/auto-imports.d.ts
+!stonePlusWeb/components.d.ts
+!stonePlusWeb/src/api/schema.d.ts
+
+
+### 其他不需提交的文件 ###
+.claude
+.chatcode
+playwright-report
+### playwright 运行产物 (测试结果快照/报告; e2e/ 下的 spec 源码要入库) ###
+stonePlusWeb/test-results/
+stonePlusWeb/playwright-report/
+### WorkBuddy project data (session memory, not source) ###
+.workbuddy/
+
+### Agent / 会话工作区杂物 (agent 配置与图片缓存, 不入库) ###
+.zcode/
+attachments/
+
+### 应用运行时数据 (发版制品存储 data/release-artifacts / 调试导出 csv, 不入库) ###
+/data/
+
+### 本地环境变量与私密配置 (绝不入库) ###
+.env
+.env.*
+!.env.example
+*.local.yml
+*.local.yaml
+
+### 例外: 前端这两个 env 文件内容完全通用 (只有 localhost 与相对路径, 无任何敏感信息),
+### 且缺失会导致新克隆仓库的前端 dev 起不来 (vite 代理读不到 VITE_API_PROXY_TARGET),
+### 因此放行入库.
+!stonePlusWeb/.env.development
+!stonePlusWeb/.env.production
+
+### env/ 目录: 本地/production 环境变量文件, 含真实库口令与 AES 密钥, 绝不入库 ###
+### 注意 .env / .env.* 规则只覆盖"文件名以 .env 开头"的文件, 匹配不到 env/dev.env 这类命名,
+### 所以整个目录必须显式忽略.
+###
+### 例外: env/*.env.example 是模板(只有占位符, 无真实口令), 允许入库,
+### 新克隆仓库的人照它建 env/test.env 即可.
+env/*
+!env/*.env.example

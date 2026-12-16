@@ -1,0 +1,32 @@
+name: Bug 报告 / Bug report
+description: 报告一个可复现的问题 / Report a reproducible issue
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 现象 / What happened
+      description: 实际发生了什么 / What actually occurred
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+      description: 一步步写，越具体越好 / Step by step — the more specific the better
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 运行环境 / Environment
+      description: 操作系统、JDK 版本、StonePlus 版本、MySQL 版本、部署方式（jar / 源码） / OS, JDK version, StonePlus version, MySQL version, how you run it (jar / from source)
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 相关日志 / Relevant logs
+      description: 去掉敏感信息（密码、密钥、内网地址）后再贴 / Remove sensitive data (passwords, keys, internal addresses) before pasting
+    validations:
+      required: false

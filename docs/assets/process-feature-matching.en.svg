@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" width="900" height="470" role="img" aria-labelledby="pfe-title pfe-desc">
+  <title id="pfe-title">StonePlus process feature matching: your ps | grep becomes three lines of features</title>
+  <desc id="pfe-desc">On the left, the manual command an operator types: ps -ef | grep order-service.jar | grep -v --color. In the middle, the three kinds of features filled in on the platform: command-line features, exclusions and working directory. On the right, the platform runs the same ps+grep chain on the remote host and filters once more by working directory, ending in a unique hit. Below, a candidate table explains row by row why each process matched or was excluded.</desc>
+
+  <defs>
+    <style>
+      .sp-font { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", sans-serif; }
+      .sp-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 11.5px; }
+      .sp-card { fill: #ffffff; stroke: #d5dbe3; }
+      .sp-h { fill: #1c2128; font-size: 15px; font-weight: 600; }
+      .sp-s { fill: #636c76; font-size: 12.5px; }
+      .sp-lbl { fill: #6b7480; font-size: 11.5px; }
+      .sp-val { fill: #1c2128; font-size: 12.5px; font-weight: 600; }
+      .sp-term { fill: #0d1117; stroke: #30363d; }
+      .sp-term-h { fill: #e6edf3; font-size: 12.5px; font-weight: 600; }
+      .sp-t-cmd { fill: #7ee787; }
+      .sp-t-prompt { fill: #79c0ff; }
+      .sp-t-dim { fill: #8b949e; }
+      .sp-t-cmt { fill: #8b949e; font-size: 11px; }
+      .sp-ok { fill: #e9f7ee; stroke: #57b26a; }
+      .sp-ok-t { fill: #156c2e; font-size: 12.5px; font-weight: 600; }
+      .sp-bad { fill: #fdeceb; stroke: #e5646a; }
+      .sp-bad-t { fill: #a8232b; font-size: 12.5px; font-weight: 600; }
+      .sp-hit { fill: #ffffff; stroke: #2f81f7; }
+      .sp-line { stroke: #9aa4b2; fill: none; }
+      .sp-mk { fill: #9aa4b2; }
+      .sp-head { fill: #8b949e; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; }
+      .sp-foot { fill: #636c76; font-size: 12px; }
+      .sp-foot-k { fill: #1f6feb; font-weight: 600; }
+
+      @media (prefers-color-scheme: dark) {
+        .sp-card { fill: #161b22; stroke: #30363d; }
+        .sp-h { fill: #e6edf3; }
+        .sp-s { fill: #8b949e; }
+        .sp-lbl { fill: #8b949e; }
+        .sp-val { fill: #e6edf3; }
+        .sp-term { fill: #010409; stroke: #30363d; }
+        .sp-term-h { fill: #e6edf3; }
+        .sp-t-cmd { fill: #7ee787; }
+        .sp-t-prompt { fill: #79c0ff; }
+        .sp-t-dim { fill: #8b949e; }
+        .sp-t-cmt { fill: #8b949e; }
+        .sp-ok { fill: #122d1d; stroke: #2f7d46; }
+        .sp-ok-t { fill: #56d364; }
+        .sp-bad { fill: #2d1618; stroke: #8a3a3f; }
+        .sp-bad-t { fill: #ff7b72; }
+        .sp-hit { fill: #0d1b2a; stroke: #2f81f7; }
+        .sp-line { stroke: #6e7681; }
+        .sp-mk { fill: #6e7681; }
+        .sp-head { fill: #8b949e; }
+        .sp-foot { fill: #8b949e; }
+        .sp-foot-k { fill: #58a6ff; }
+      }
+    </style>
+
+    <filter id="pfe-shadow" x="-8%" y="-18%" width="116%" height="140%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0b2545" flood-opacity="0.10"/>
+    </filter>
+
+    <marker id="pfe-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 1 L10 5 L0 9 z" class="sp-mk"/>
+    </marker>
+  </defs>
+
+  <g class="sp-font">
+
+    <!-- ① manual -->
+    <rect x="30" y="40" width="300" height="190" rx="12" class="sp-term" stroke-width="1.5" filter="url(#pfe-shadow)"/>
+    <text x="48" y="64" class="sp-term-h">① What you type today</text>
+    <g class="sp-mono">
+      <text x="48" y="92"><tspan class="sp-t-prompt">$</tspan><tspan class="sp-t-cmd"> ps -ef</tspan><tspan class="sp-t-dim"> | </tspan><tspan class="sp-t-cmd">grep</tspan><tspan class="sp-t-dim"> order-service.jar</tspan></text>
+      <text x="48" y="112"><tspan class="sp-t-dim">  </tspan><tspan class="sp-t-cmd">| grep -v</tspan><tspan class="sp-t-dim"> --color</tspan></text>
+      <text x="48" y="140" class="sp-t-dim">2311 app  /opt/app/order8081/…</text>
+      <text x="48" y="160" class="sp-t-dim">2456 app  /opt/app/bench/… --color</text>
+      <text x="48" y="188" class="sp-t-cmt"># two PIDs, one is a load-test copy</text>
+      <text x="48" y="206" class="sp-t-cmt"># you decide by hand which one to keep</text>
+    </g>
+
+    <path d="M330 135 H352" class="sp-line" stroke-width="1.8" marker-end="url(#pfe-arrow)"/>
+
+    <!-- ② features -->
+    <rect x="358" y="40" width="252" height="190" rx="12" class="sp-card" stroke-width="1.5" filter="url(#pfe-shadow)"/>
+    <text x="376" y="64" class="sp-h">② Features you fill in</text>
+    <text x="376" y="92" class="sp-lbl">Command-line (required, repeatable)</text>
+    <text x="376" y="110" class="sp-mono sp-val">order-service.jar</text>
+    <text x="376" y="134" class="sp-lbl">Exclusions (optional, repeatable)</text>
+    <text x="376" y="152" class="sp-mono sp-val">--color</text>
+    <text x="376" y="176" class="sp-lbl">Working directory (optional)</text>
+    <text x="376" y="194" class="sp-mono sp-val">/opt/app/order8081</text>
+    <text x="376" y="216" class="sp-t-cmt">Several command-line features = all must hit</text>
+
+    <path d="M610 135 H632" class="sp-line" stroke-width="1.8" marker-end="url(#pfe-arrow)"/>
+
+    <!-- ③ remote run -->
+    <rect x="638" y="40" width="232" height="190" rx="12" class="sp-card" stroke-width="1.5" filter="url(#pfe-shadow)"/>
+    <text x="656" y="64" class="sp-h">③ The platform runs it</text>
+    <text x="656" y="92" class="sp-s">Runs the same ps + grep chain</text>
+    <text x="656" y="112" class="sp-s">Then filters by working directory</text>
+    <rect x="656" y="132" width="196" height="52" rx="10" class="sp-hit" stroke-width="1.5"/>
+    <text x="754" y="153" text-anchor="middle" class="sp-val">Unique hit</text>
+    <text x="754" y="172" text-anchor="middle" class="sp-mono sp-t-prompt">PID 2311</text>
+    <text x="656" y="208" class="sp-t-cmt">grep is self-match-proof: the platform's</text>
+    <text x="656" y="222" class="sp-t-cmt">own probe never lands in the candidates</text>
+
+    <!-- ④ candidate table -->
+    <rect x="30" y="252" width="840" height="164" rx="12" class="sp-card" stroke-width="1.5" filter="url(#pfe-shadow)"/>
+    <text x="50" y="278" class="sp-h">④ Which processes matched — the "live test" button shows you this table</text>
+
+    <text x="50" y="304" class="sp-head">PID</text>
+    <text x="110" y="304" class="sp-head">USER</text>
+    <text x="196" y="304" class="sp-head">WORKING DIRECTORY</text>
+    <text x="380" y="304" class="sp-head">COMMAND LINE</text>
+    <text x="700" y="304" class="sp-head">VERDICT</text>
+
+    <line x1="50" y1="314" x2="850" y2="314" class="sp-line" stroke-width="1"/>
+
+    <rect x="50" y="324" width="800" height="26" rx="6" class="sp-ok" stroke-width="1.2"/>
+    <text x="58" y="341" class="sp-mono sp-val">2311</text>
+    <text x="110" y="341" class="sp-s">app</text>
+    <text x="196" y="341" class="sp-mono sp-s">/opt/app/order8081</text>
+    <text x="380" y="341" class="sp-mono sp-s">java -jar …/order-service.jar</text>
+    <text x="700" y="341" class="sp-ok-t">✓ unique hit, bound</text>
+
+    <rect x="50" y="356" width="800" height="26" rx="6" class="sp-bad" stroke-width="1.2"/>
+    <text x="58" y="373" class="sp-mono sp-val">2456</text>
+    <text x="110" y="373" class="sp-s">app</text>
+    <text x="196" y="373" class="sp-mono sp-s">/opt/app/bench</text>
+    <text x="380" y="373" class="sp-mono sp-s">java -jar …/order-service.jar --color</text>
+    <text x="700" y="373" class="sp-bad-t">✗ matches an exclusion</text>
+
+    <rect x="50" y="388" width="800" height="26" rx="6" class="sp-bad" stroke-width="1.2"/>
+    <text x="58" y="405" class="sp-mono sp-val">2457</text>
+    <text x="110" y="405" class="sp-s">app</text>
+    <text x="196" y="405" class="sp-mono sp-s">/opt/app/order8082</text>
+    <text x="380" y="405" class="sp-mono sp-s">java -jar …/order-service.jar</text>
+    <text x="700" y="405" class="sp-bad-t">✗ directory differs</text>
+
+    <text x="30" y="446" class="sp-foot">The working directory is the step where you'd run <tspan class="sp-foot-k">ls -l /proc/&lt;pid&gt;/cwd</tspan> by hand — fill it in once and never look again.</text>
+  </g>
+</svg>
