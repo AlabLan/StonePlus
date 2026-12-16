@@ -8,6 +8,7 @@ on:
 
 env:
   STONE_PLUS_DB_URL: jdbc:mysql://127.0.0.1:3306/stone_plus_test?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false&socketTimeout=15000&connectTimeout=10000
+  STONE_PLUS_TEST_DB_URL: jdbc:mysql://127.0.0.1:3306/stone_plus_test?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false&socketTimeout=15000&connectTimeout=10000
   STONE_PLUS_DB_USER: root
   STONE_PLUS_DB_PASSWORD: root
   STONE_PLUS_AES_KEY: fe520dc8f9e18c115c57d38bec96b355
@@ -40,6 +41,8 @@ jobs:
         env:
           MYSQL_ROOT_PASSWORD: root
           MYSQL_DATABASE: stone_plus_test
+        ports:
+          - 3306:3306
         options: >-
           --health-cmd "mysqladmin ping -h 127.0.0.1"
           --health-interval 10s
